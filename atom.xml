@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh_CN">
+  <title>Sakura</title>
+  <subtitle>记录文字、照片与日常</subtitle>
+  <link href="https://sakura526321.github.io/" rel="alternate" type="text/html"/>
+  <link href="https://sakura526321.github.io/atom.xml" rel="self" type="application/atom+xml"/>
+  <id>https://sakura526321.github.io/</id>
+  <updated>2026-12-06T00:00:00.000Z</updated>
+  <entry>
+    <title>开始写点什么</title>
+    <link href="https://sakura526321.github.io/posts/hello/" rel="alternate" type="text/html"/>
+    <id>https://sakura526321.github.io/posts/hello/</id>
+    <published>2026-12-06T00:00:00.000Z</published>
+    <updated>2026-12-06T00:00:00.000Z</updated>
+    <summary>第一篇文章，也是这个博客的起点。</summary>
+    <content type="html"><![CDATA[<p>这是用 <a href="https://github.com/matsuzaka-yuki/Mizuki" data-content-link-kind="external" target="_blank" rel="nofollow noopener noreferrer">Mizuki</a> 搭起来的第一篇文章。</p>
+<p>以后新建文章用：</p>
+<div class="expressive-code"><figure class="frame" data-language="bash"><figcaption class="header"></figcaption><pre data-language="bash" class="wrap" style="--ecMaxLine:22ch"><code><div class="ec-line"><div class="gutter"><div class="ln" aria-hidden="true">1</div></div><div class="code"><span style="--0:#6F42C1;--1:#B392F0">pnpm</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">new-post</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#005CC5;--1:#79B8FF">--</span><span style="--0:#24292E;--1:#E1E4E8"> </span><span style="--0:#032F62;--1:#9ECBFF">文章文件名</span></div></div></code></pre><div class="copy-btn-icon"></div></figure></div>
+<p>生成的文件在 <code>src/content/posts/</code> 下，<code>title</code> 和 <code>published</code> 是必填项。</p>]]></content>
+    <author><name>Sakura</name></author>
+    <category term="日常"/>
+  </entry>
+</feed>
