@@ -1,0 +1,149 @@
+(()=>{
+// 首页滚动横幅。尺寸以博客原导航为准，时间单位为毫秒。
+const config={
+// 原站入场时序，单位毫秒。标题原位渐显，画面采用五次方缓入缓出。
+intro:2400,wait:300,mobileWait:100,logoWait:600,logoTime:1200,
+distance:1,inertia:85,zoom:[.75,1.4],height:.52,delay:65,duration:760,
+fill:'radial-gradient(ellipse at 20% 75%,#ffd6cf,transparent 52%),radial-gradient(ellipse at 78% 20%,#e5e4ff,transparent 50%),linear-gradient(135deg,#bbaddb,#edabc9 52%,#938bc7)'};
+window.stopSakuraIntro?.(); const listeners=new AbortController(); const options={signal:listeners.signal};const root=document.documentElement,style=document.createElement('style');
+style.textContent=`
+@font-face{font-family:Goldman;src:url(/sakura-intro/Goldman-Bold.ttf) format("truetype");font-display:swap}
+
+#sakura-word{position:fixed;z-index:16;left:50%;pointer-events:none;line-height:1;white-space:nowrap;font-family:Goldman,sans-serif;font-weight:700;color:#000;text-shadow:none;transform:translate(-50%,-50%);opacity:0}
+html.sakura-intro #banner-wrapper{display:none!important}
+html.sakura-intro #top-row{position:fixed!important;inset:0 0 auto;z-index:60;translate:0 -115%;opacity:0;transition:translate .22s,opacity .2s!important}
+html.sakura-intro.ready-hero #top-row{translate:0 0;opacity:1;transition:translate ${config.duration}ms cubic-bezier(.16,1,.3,1) ${config.delay}ms,opacity .25s ${config.delay}ms!important}
+html.sakura-intro #navbar-wrapper{translate:none!important;transform:none!important;top:0!important;opacity:1!important}
+html.sakura-intro #navbar{background:var(--card-bg)!important;border-radius:12px}
+html.sakura-intro body .no-banner-layout:has(#main-grid){translate:0 calc(var(--intro-bottom) - 5.5rem)!important;transition:none!important}
+#sakura-frame{position:fixed;inset:0;height:100svh;pointer-events:none;overflow:hidden;z-index:15}
+#sakura-frame>div{position:absolute;inset:0}
+@media(prefers-reduced-motion:reduce){html.sakura-intro.ready-hero #top-row{transition:none!important}}`;
+document.head.append(style);
+let dispose;
+function mount(){
+ if(dispose && location.pathname==="/" && document.querySelector("#sakura-frame") && document.querySelector("#top-row")===mount.nav)return;
+ if(location.pathname!=="/")delete window.sakuraIntroStart;
+ dispose?.();dispose=null;document.querySelectorAll("#sakura-frame").forEach(el=>el.remove());
+ const nav=document.querySelector('#top-row'),bar=document.querySelector('#navbar-wrapper');
+ if(location.pathname!=='/'||!bar||!document.querySelector('#main-grid'))return;
+ mount.nav=nav;
+ const frame=document.createElement('div'),fill=document.createElement('div');
+ const word=document.createElement('div');
+ word.id='sakura-word';word.textContent='a nomal blog website';
+ document.body.append(word);
+ document.fonts.load('700 26px Goldman');
+ frame.id='sakura-frame';frame.append(fill);document.body.append(frame);
+ fill.style.background=config.fill;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ root.classList.add('sakura-intro');nav.inert=true;
+ let fastAt;
+ const start=(window.sakuraIntroStart??=performance.now()),wait=innerWidth<768?config.mobileWait:config.wait;
+ let entering=!reduced.matches&&scrollY<2;
+ let h,w,bh,top,x,length,raf,last,p,target,offset;
+ // 角色顺序为左上、右上、左下、右下。素材来自各角色 Wiki 的 Petit chr 透明原图。
+ const motion={delay:1000,stagger:100,duration:2000,period:.7,sway:[3200,3650,3900,3450],amplitude:4.5,tilt:[3.5,3,3.2,3.8]};
+ const layer=document.createElement('div');
+ layer.setAttribute('aria-hidden','true');
+ layer.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:14';
+ document.body.append(layer);
+ const actors=["/sakura-intro/hokko.png","/sakura-intro/marchan.png","/sakura-intro/curren.png","/sakura-intro/chiyono.png"].map((src,i)=>{
+   const box=document.createElement('div'),fly=document.createElement('div'),img=new Image();
+   img.alt='';img.src=src;
+   box.style.cssText='position:absolute;aspect-ratio:1;pointer-events:none';
+   fly.style.cssText='width:100%;height:100%';
+   img.style.cssText='display:block;width:100%;height:100%;max-width:none;object-fit:contain;transform-origin:45% 55%;filter:drop-shadow(0 5px 4px #7038531c)';
+   fly.append(img);box.append(fly);layer.append(box);
+   const dir=i%2?1:-1,low=i>1;
+   // 以透明图中角色的视觉中心为轴，倾角单位为度，略滞后于平移。
+   const sway=Array.from({length:81},(_,j)=>{
+     const phase=j*Math.PI/40;
+     const dx=motion.amplitude*Math.sin(phase)*dir;
+     const dy=-1.5*Math.sin(phase)**2;
+     const tilt=motion.tilt[i]*dir*Math.sin(phase-.36);
+     return {transform:'translate3d('+dx+'%,'+dy+'%,0) rotate('+tilt+'deg)'};
+   });
+   img.animate(sway,{duration:motion.sway[i],iterations:Infinity,delay:motion.delay+800+[0,2,3,1][i]*motion.stagger,fill:'both'});
+   return {box,fly,dir,low};
+ });
+ function arrange(){
+   const margin=(w-Math.min(w*.8,h*.5625))/2;
+   const compact=margin<Math.min(175,h*.21);
+   const gap=(h-Math.min(w*.8,h*.5625)*4/3)/2;
+   actors.forEach(({box,fly,dir,low},i)=>{
+     const size=compact?Math.min(w*.26,(gap-36)*.78):Math.min(low?225:180,h*(low?.235:.195),margin*.56);
+     const cx=compact?w*(dir<0?.23:.77):dir<0?margin*(low?.63:.51):w-margin*(low?.46:.55);
+     const cy=compact?(low?h-gap*.52:(gap-36)*.5):h*[.245,.285,.735,.76][i];
+     box.style.width=size+'px';box.style.left=(cx-size*.45)+'px';box.style.top=(cy-size*.55)+'px';
+     fly.getAnimations().forEach(a=>a.cancel());
+     if(!entering||reduced.matches)return;
+     const angle=Math.atan2(cy-h/2,cx-w/2);
+     const frames=Array.from({length:121},(_,j)=>{
+       const t=j/120,k=j===120?0:2**(-10*t)*Math.cos(2*Math.PI*t/motion.period);
+       return {transform:'translate('+Math.cos(angle)*w*k+'px,'+Math.sin(angle)*h*k+'px)'};
+     });
+     fly.animate(frames,{duration:motion.duration,delay:motion.delay+[0,2,3,1][i]*motion.stagger-(performance.now()-start),fill:'both'});
+   });
+ }
+ function moveActors(){
+   const q=Math.min(1,p/.64),out=q*q*(3-2*q);
+   layer.hidden=q>=1||reduced.matches;
+   layer.style.opacity=1-out;
+   if(layer.hidden)return;
+   actors.forEach(({box,dir,low})=>{
+     box.style.transform='translate('+dir*out*w*.32+'px,'+(low?1:-1)*out*h*.22+'px) scale('+(1-.22*out)+')';
+   });
+ }
+
+ function paint(){
+ moveActors();
+ const now=performance.now(),elapsed=now-start+(fastAt?(now-fastAt)*5:0);
+ const t=entering?Math.min(1,Math.max(0,(elapsed-wait)/config.intro)):1;
+ const reveal=t<.5?16*t**5:1-16*(1-t)**5;
+ const u=entering?Math.min(1,Math.max(0,(elapsed-config.logoWait)/config.logoTime)):1;
+ word.style.opacity=u*u*(3-2*u)*Math.min(1,Math.max(0,(.98-p)/.22));
+ entering=t<1||u<1;
+ const a=Math.min(w*.8,h*.5625),b=a*4/3;
+ const size=Math.min(26,(h-b)*.125,w*.048);
+ const edge=(h-b)/2*(1-p)+top*p;
+ word.style.top=(edge-size/2-Math.min(16,edge*.18))+'px';
+ word.style.fontSize=size+'px';
+ const sides=(w-a)/2*(1-p)+x*p;
+ const edges=[(h-b)/2*(1-p)+top*p,sides,(h-b)/2*(1-p)+(h-top-bh)*p,sides];
+ frame.style.clipPath='inset('+edges.map((v,i)=>v*reveal+(i%2?w:h)*.5*(1-reveal)).join('px ')+'px round '+16*p+'px)';
+ frame.style.transform='translateY('+(-offset)+'px)';
+ fill.style.transform='translateY('+((top+bh/2-h/2)*p*.5)+'px) scale('+((1.3-.3*reveal)*(config.zoom[0]+(config.zoom[1]-config.zoom[0])*p))+')';
+ nav.inert=p!==1||entering;root.classList.toggle('ready-hero',!nav.inert);
+ }
+ function tick(t){
+ p+=(target-p)*(1-Math.exp(-Math.max(1,t-last)/config.inertia));last=t;
+ if(Math.abs(target-p)<.001||reduced.matches)p=target;
+ paint();raf=!entering&&p===target?0:requestAnimationFrame(tick);
+ }
+ function update(){
+ if(scrollY>2&&entering)fastAt??=performance.now();
+ if(reduced.matches)entering=false;
+ offset=Math.max(0,scrollY-length);
+ target=scrollY>=length-.5?1:Math.max(0,scrollY/length);
+ if(p==null||offset>h*.15)p=target;
+ if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}
+ }
+ function layout(){
+ h=frame.clientHeight;w=frame.clientWidth;
+ length=reduced.matches?0:Math.round(h*config.distance);
+ x=Math.max(8,(w-bar.offsetWidth)/2);top=bar.offsetHeight+16;
+ bh=Math.min(h*config.height,(w-2*x)*.66);
+ root.style.setProperty('--intro-bottom',length+top+bh+16+'px');
+ arrange();update();paint();
+ }
+ layout();
+ const observer=new ResizeObserver(layout);observer.observe(bar);observer.observe(frame);
+ addEventListener('scroll',update,{passive:true});reduced.addEventListener('change',layout);
+ dispose=()=>{observer.disconnect();cancelAnimationFrame(raf);removeEventListener('scroll',update);reduced.removeEventListener('change',layout);layer.remove();word.remove();frame.remove();nav.inert=false;root.classList.remove('sakura-intro','ready-hero');root.style.removeProperty('--intro-bottom')};
+}
+mount();
+window.stopSakuraIntro=()=>{listeners.abort();dispose?.();style.remove()};document.addEventListener('swup:contentReplaced',mount,options);
+document.addEventListener('astro:page-load',mount,options);
+window.addEventListener('popstate',()=>setTimeout(()=>{if(!listeners.signal.aborted)mount()},50),options);
+if(window.navigation)navigation.addEventListener('currententrychange',()=>setTimeout(()=>{if(!listeners.signal.aborted)mount()},50),options);
+})();
