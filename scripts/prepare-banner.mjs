@@ -2,11 +2,11 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
 // Build one seekable file from the ordered source parts. Never publish a partial video.
-const parts = Array.from({length:48}, (_,i) =>
+const parts = Array.from({length:51}, (_,i) =>
   readFileSync('media/banner/'+String(i).padStart(2,'0')+'.part'));
 const video = Buffer.concat(parts);
 const checksum = createHash('sha256').update(video).digest('hex');
-if (checksum !== '436578e62894fe63a0ac902a0e8ed02c684ea2b26937d277d0694a07acbb9db8') {
+if (checksum !== '00c44812f6d5b7f9113c63b8f4b26ed84d6d9d07485072b744d9163333d00409') {
   throw new Error('Invalid homepage video checksum');
 }
 writeFileSync('public/sakura-intro/banner.mp4', video);
