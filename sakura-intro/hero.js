@@ -130,22 +130,71 @@ function mount(){
  }
  video.addEventListener('volumechange',soundState);
  soundState();
- let visible=false,requesting=false,allowMotion=false;
+ let visible=false,allowMotion=false,active=false;
+ let ctx,gain,timer,level=1;
+ const fadeOut=600,fadeIn=420;
+ // 用音频时钟完成淡出，后台标签页无需依赖动画帧。
+ function connectAudio(){
+   if(!ctx && window.AudioContext){
+     try{
+       ctx=new AudioContext();
+       gain=ctx.createGain();
+       gain.connect(ctx.destination);
+       ctx.createMediaElementSource(video).connect(gain);
+     }catch{ctx?.close();ctx=gain=null}
+   }
+   ctx?.resume().catch(()=>{});
+ }
+ function ramp(to,ms){
+   clearTimeout(timer);
+   if(gain){
+     const now=ctx.currentTime,param=gain.gain;
+     const start=param.value;
+     param.cancelScheduledValues(now);
+     param.setValueAtTime(start,now);
+     if(ms)param.linearRampToValueAtTime(to,now+ms/1000);
+     else param.setValueAtTime(to,now);
+     timer=setTimeout(()=>{
+       if(!active && to===0){
+         param.cancelScheduledValues(ctx.currentTime);
+         param.setValueAtTime(0,ctx.currentTime);
+         video.pause();
+       }
+     },ms);
+   }else{
+     const start=performance.now(),from=level;
+     function tick(){
+       const t=ms?Math.min(1,(performance.now()-start)/ms):1;
+       level=from+(to-from)*t;
+       video.volume=.2*level;
+       if(t<1)timer=setTimeout(tick,20);
+       else if(!active && to===0)video.pause();
+     }
+     tick();
+   }
+ }
  function syncVideo(){
-   if(!visible||document.hidden||!frame.isConnected||(reduced.matches&&!allowMotion)){
-     if(!video.paused)video.pause();
+   const next=visible&&!document.hidden&&frame.isConnected&&(!reduced.matches||allowMotion);
+   if(active===next)return;
+   active=next;
+   if(!active){
+     if(video.muted||video.paused){clearTimeout(timer);video.pause()}
+     else ramp(0,fadeOut);
      return;
    }
-   if(!video.paused||requesting)return;
-   requesting=true;
+   ramp(1,video.muted?0:fadeIn);
    video.play().catch(e=>{
-     if(e.name==='NotAllowedError'&&!video.muted){video.muted=true;soundState()}
-   }).finally(()=>{requesting=false});
+     if(active&&e.name==='NotAllowedError'&&!video.muted){
+       video.muted=true;soundState();video.play().catch(()=>{});
+     }
+   });
  }
  sound.onclick=()=>{
    allowMotion=true;
+   if(video.muted)connectAudio();
    video.muted=!video.muted;
    soundState();syncVideo();
+   if(active&&video.paused)video.play().catch(()=>{});
  };
  document.addEventListener('visibilitychange',syncVideo);
  function paint(){
@@ -207,7 +256,7 @@ function mount(){
  layout();
  const observer=new ResizeObserver(layout);observer.observe(bar);observer.observe(frame);
  addEventListener('scroll',update,{passive:true});reduced.addEventListener('change',layout);
- dispose=()=>{observer.disconnect();cancelAnimationFrame(raf);removeEventListener('scroll',update);reduced.removeEventListener('change',layout);layer.remove();document.removeEventListener('visibilitychange',syncVideo);visible=false;video.pause();video.removeAttribute('src');video.load();word.remove();frame.remove();nav.inert=false;root.classList.remove('sakura-intro','ready-hero');root.style.removeProperty('--intro-bottom')};
+ dispose=()=>{observer.disconnect();cancelAnimationFrame(raf);removeEventListener('scroll',update);reduced.removeEventListener('change',layout);layer.remove();document.removeEventListener('visibilitychange',syncVideo);active=false;clearTimeout(timer);ctx?.close();visible=false;video.pause();video.removeAttribute('src');video.load();word.remove();frame.remove();nav.inert=false;root.classList.remove('sakura-intro','ready-hero');root.style.removeProperty('--intro-bottom')};
 }
 mount();
 window.stopSakuraIntro=()=>{listeners.abort();dispose?.();style.remove()};document.addEventListener('swup:contentReplaced',mount,options);
