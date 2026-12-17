@@ -18,6 +18,12 @@ html.sakura-intro #navbar-wrapper{translate:none!important;transform:none!import
 html.sakura-intro #navbar{background:var(--card-bg)!important;border-radius:12px}
 html.sakura-intro body .no-banner-layout:has(#main-grid){translate:0 calc(var(--intro-bottom) - 5.5rem)!important;transition:none!important}
 #sakura-frame{position:fixed;inset:0;height:100svh;pointer-events:none;overflow:hidden;z-index:15}
+
+#sakura-audio{position:absolute;z-index:1;right:0;bottom:0;display:grid;place-items:center;width:42px;height:42px;padding:0;color:white;pointer-events:auto;cursor:pointer;background:rgb(12 10 18/.58);border:1px solid #fff4;border-radius:50%;box-shadow:0 2px 8px #0002;transition:background-color .2s,opacity .2s;touch-action:manipulation}
+#sakura-audio:hover{background:rgb(12 10 18/.8)}
+#sakura-audio:focus-visible{outline:2px solid white;outline-offset:2px}
+#sakura-audio svg{width:21px;height:21px}
+#sakura-audio[aria-pressed=true] .silent,#sakura-audio[aria-pressed=false] .waves{display:none}
 #sakura-frame>div{position:absolute;inset:0}
 @media(prefers-reduced-motion:reduce){html.sakura-intro.ready-hero #top-row{transition:none!important}}`;
 document.head.append(style);
@@ -44,7 +50,7 @@ function mount(){
  video.loop=true;
  video.preload='none';
  video.poster='/sakura-intro/poster.jpg';
- video.src='/sakura-intro/banner.mp4?v=1080p60';
+ video.src='/sakura-intro/banner.mp4?v=1080p60-audio';
  video.setAttribute('aria-hidden','true');
  video.style.cssText='display:block;width:100%;height:100%;object-fit:cover;object-position:center';
  // 1080p 画面上下各有 60px 黑边，居中裁切并保留安全余量。
@@ -110,14 +116,36 @@ function mount(){
    });
  }
 
- let playing=false;
- function syncVideo(){
-   const active=!document.hidden&&!reduced.matches&&offset<top+bh;
-   if(active===playing)return;
-   playing=active;
-   if(active)video.play().catch(()=>{playing=false});
-   else video.pause();
+
+ const sound=document.createElement('button');
+ sound.id='sakura-audio';
+ sound.type='button';
+ sound.setAttribute('aria-label','横幅声音');
+ sound.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="silent" d="m16 10 5 5m0-5-5 5"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+ frame.append(sound);
+ function soundState(){
+   sound.setAttribute('aria-pressed',String(!video.muted));
+   sound.title=video.muted?'开启声音':'静音';
  }
+ video.addEventListener('volumechange',soundState);
+ soundState();
+ let visible=false,requesting=false,allowMotion=false;
+ function syncVideo(){
+   if(!visible||document.hidden||!frame.isConnected||(reduced.matches&&!allowMotion)){
+     if(!video.paused)video.pause();
+     return;
+   }
+   if(!video.paused||requesting)return;
+   requesting=true;
+   video.play().catch(e=>{
+     if(e.name==='NotAllowedError'&&!video.muted){video.muted=true;soundState()}
+   }).finally(()=>{requesting=false});
+ }
+ sound.onclick=()=>{
+   allowMotion=true;
+   video.muted=!video.muted;
+   soundState();syncVideo();
+ };
  document.addEventListener('visibilitychange',syncVideo);
  function paint(){
  moveActors();
@@ -140,6 +168,18 @@ function mount(){
  frame.style.clipPath='inset('+edges.map((v,i)=>v*reveal+(i%2?w:h)*.5*(1-reveal)).join('px ')+'px round '+16*p+'px)';
  frame.style.transform='translateY('+(-offset)+'px)';
  fill.style.transform='translateY('+((top+bh/2-h/2)*p*.5)+'px) scale('+((1.3-.3*reveal)*(Math.max(a/w,b/h,config.zoom[0]+(config.zoom[1]-config.zoom[0])*p)))+')';
+
+ // 按钮独立于视频放大层，位置跟随实际遮罩。导航覆盖的部分不计入可见区域。
+ const right=w/2+(edges[1]-w/2)*reveal;
+ const bottom=h/2+(edges[2]-h/2)*reveal;
+ const inset=w<600?10:16;
+ sound.style.transform='translate('+(-right-inset)+'px,'+(-bottom-inset)+'px)';
+ const covered=p===1?top-16:0;
+ visible=fade>0&&reveal>.001&&h-bottom-offset>covered;
+ const available=visible&&reveal>.92&&h-bottom-offset-inset>covered+42;
+ sound.style.opacity=available?'1':'0';
+ sound.inert=!available;
+ syncVideo();
  nav.inert=p!==1||entering;root.classList.toggle('ready-hero',!nav.inert);
  }
  function tick(t){
@@ -151,7 +191,6 @@ function mount(){
  if(scrollY>2&&entering)fastAt??=performance.now();
  if(reduced.matches)entering=false;
  offset=Math.max(0,scrollY-length);
- syncVideo();
  target=scrollY>=length-.5?1:Math.max(0,scrollY/length);
  if(p==null||offset>h*.15)p=target;
  if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}
@@ -167,7 +206,7 @@ function mount(){
  layout();
  const observer=new ResizeObserver(layout);observer.observe(bar);observer.observe(frame);
  addEventListener('scroll',update,{passive:true});reduced.addEventListener('change',layout);
- dispose=()=>{observer.disconnect();cancelAnimationFrame(raf);removeEventListener('scroll',update);reduced.removeEventListener('change',layout);layer.remove();document.removeEventListener('visibilitychange',syncVideo);video.pause();video.removeAttribute('src');video.load();word.remove();frame.remove();nav.inert=false;root.classList.remove('sakura-intro','ready-hero');root.style.removeProperty('--intro-bottom')};
+ dispose=()=>{observer.disconnect();cancelAnimationFrame(raf);removeEventListener('scroll',update);reduced.removeEventListener('change',layout);layer.remove();document.removeEventListener('visibilitychange',syncVideo);visible=false;video.pause();video.removeAttribute('src');video.load();word.remove();frame.remove();nav.inert=false;root.classList.remove('sakura-intro','ready-hero');root.style.removeProperty('--intro-bottom')};
 }
 mount();
 window.stopSakuraIntro=()=>{listeners.abort();dispose?.();style.remove()};document.addEventListener('swup:contentReplaced',mount,options);
