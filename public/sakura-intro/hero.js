@@ -2,6 +2,7 @@
 // 首页滚动横幅。尺寸以博客原导航为准，时间单位为毫秒。
 const config={
 // 原站入场时序，单位毫秒。标题原位渐显，画面采用五次方缓入缓出。
+cropZoom:1.14, fadeStart:780, fadeDuration:1150,
 intro:2400,wait:300,mobileWait:100,logoWait:600,logoTime:1200,
 distance:1,inertia:85,zoom:[.75,1.4],height:.52,delay:65,duration:760,
 fill:'radial-gradient(ellipse at 20% 75%,#ffd6cf,transparent 52%),radial-gradient(ellipse at 78% 20%,#e5e4ff,transparent 50%),linear-gradient(135deg,#bbaddb,#edabc9 52%,#938bc7)'};
@@ -43,9 +44,11 @@ function mount(){
  video.loop=true;
  video.preload='none';
  video.poster='/sakura-intro/poster.jpg';
- video.src='/sakura-intro/banner.mp4';
+ video.src='/sakura-intro/banner.mp4?v=1080p60';
  video.setAttribute('aria-hidden','true');
  video.style.cssText='display:block;width:100%;height:100%;object-fit:cover;object-position:center';
+ // 1080p 画面上下各有 60px 黑边，居中裁切并保留安全余量。
+ video.style.transform='scale('+config.cropZoom+')';
  fill.append(video);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  root.classList.add('sakura-intro');nav.inert=true;
@@ -120,6 +123,9 @@ function mount(){
  moveActors();
  const now=performance.now(),elapsed=now-start+(fastAt?(now-fastAt)*5:0);
  const t=entering?Math.min(1,Math.max(0,(elapsed-wait)/config.intro)):1;
+ // 透明度与原入场时间轴同步，提前滚动时一同加速。
+ const fade=entering?Math.max(0,Math.min(1,(elapsed-config.fadeStart)/config.fadeDuration)):1;
+ frame.style.opacity=fade*fade*(3-2*fade);
  const reveal=t<.5?16*t**5:1-16*(1-t)**5;
  const u=entering?Math.min(1,Math.max(0,(elapsed-config.logoWait)/config.logoTime)):1;
  word.style.opacity=u*u*(3-2*u)*Math.min(1,Math.max(0,(.98-p)/.22));
