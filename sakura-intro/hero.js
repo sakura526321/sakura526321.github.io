@@ -24,6 +24,11 @@ html.sakura-intro body .no-banner-layout:has(#main-grid){translate:0 calc(var(--
 #sakura-audio:focus-visible{outline:2px solid white;outline-offset:2px}
 #sakura-audio svg{width:21px;height:21px}
 #sakura-audio[aria-pressed=true] .silent,#sakura-audio[aria-pressed=false] .waves{display:none}
+
+#sakura-toggle{position:absolute;display:grid;place-items:center;pointer-events:auto;cursor:pointer;border:0;padding:0;background:transparent;color:white;touch-action:manipulation;outline-offset:-4px}
+#sakura-toggle:focus-visible{outline:2px solid white}
+#sakura-toggle svg{width:clamp(48px,6vw,68px);height:auto;border-radius:50%;background:#10101899;box-shadow:0 3px 16px #0003;opacity:0;transform:scale(.86);transition:opacity .16s,transform .2s;pointer-events:none}
+#sakura-toggle[data-paused] svg{opacity:1;transform:none}
 #sakura-frame>div{position:absolute;inset:0}
 @media(prefers-reduced-motion:reduce){html.sakura-intro.ready-hero #top-row{transition:none!important}}`;
 document.head.append(style);
@@ -123,13 +128,38 @@ function mount(){
  sound.type='button';
  sound.setAttribute('aria-label','横幅声音');
  sound.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="silent" d="m16 10 5 5m0-5-5 5"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
- frame.append(sound);
+ const toggle=document.createElement('button');
+ toggle.type='button';
+ toggle.id='sakura-toggle';
+ toggle.innerHTML='<svg aria-hidden="true" viewBox="0 0 64 64" fill="currentColor"><rect x="21" y="18" width="8" height="28" rx="2"/><rect x="35" y="18" width="8" height="28" rx="2"/></svg>';
+ frame.append(toggle,sound);
  function soundState(){
    sound.setAttribute('aria-pressed',String(!video.muted));
    sound.title=video.muted?'开启声音':'静音';
  }
  video.addEventListener('volumechange',soundState);
  soundState();
+ let manualPause=false;
+ function playbackState(){
+   toggle.toggleAttribute('data-paused',manualPause);
+   toggle.setAttribute('aria-label',video.paused?'继续播放视频':'暂停视频');
+ }
+ video.addEventListener('play',playbackState);
+ video.addEventListener('pause',playbackState);
+ playbackState();
+ toggle.onclick=()=>{
+   allowMotion=true;
+   manualPause=!video.paused;
+   if(manualPause){
+     active=false;
+     clearTimeout(timer);
+     video.pause();
+   }else{
+     active=false;
+     syncVideo();
+   }
+   playbackState();
+ };
  let visible=false,allowMotion=false,active=false;
  let ctx,gain,timer,level=1;
  const fadeOut=600,fadeIn=420;
@@ -174,7 +204,7 @@ function mount(){
    }
  }
  function syncVideo(){
-   const next=visible&&!document.hidden&&frame.isConnected&&(!reduced.matches||allowMotion);
+   const next=!manualPause&&visible&&!document.hidden&&frame.isConnected&&(!reduced.matches||allowMotion);
    if(active===next)return;
    active=next;
    if(!active){
@@ -226,6 +256,8 @@ function mount(){
  sound.style.transform='translate('+(-right-inset)+'px,'+(-bottom-inset)+'px)';
  const covered=p===1?top-16:0;
  visible=fade>0&&reveal>.001&&h-bottom-offset>covered;
+ toggle.style.inset=edges.map((v,i)=>((i%2?w:h)*.5*(1-reveal)+v*reveal)+'px').join(' ');
+ toggle.inert=!visible;
  const available=visible&&reveal>.92&&h-bottom-offset-inset>covered+42;
  sound.style.opacity=available?'1':'0';
  sound.inert=!available;
