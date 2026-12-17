@@ -35,6 +35,18 @@ function mount(){
  document.fonts.load('700 26px Goldman');
  frame.id='sakura-frame';frame.append(fill);document.body.append(frame);
  fill.style.background=config.fill;
+ // 横幅独立播放，保持原始比例，裁切窗口由外层控制。
+ const video=document.createElement('video');
+ video.muted=true;
+ video.defaultMuted=true;
+ video.playsInline=true;
+ video.loop=true;
+ video.preload='none';
+ video.poster='/sakura-intro/poster.jpg';
+ video.src='/sakura-intro/banner.mp4';
+ video.setAttribute('aria-hidden','true');
+ video.style.cssText='display:block;width:100%;height:100%;object-fit:cover;object-position:center';
+ fill.append(video);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  root.classList.add('sakura-intro');nav.inert=true;
  let fastAt;
@@ -95,6 +107,15 @@ function mount(){
    });
  }
 
+ let playing=false;
+ function syncVideo(){
+   const active=!document.hidden&&!reduced.matches&&offset<top+bh;
+   if(active===playing)return;
+   playing=active;
+   if(active)video.play().catch(()=>{playing=false});
+   else video.pause();
+ }
+ document.addEventListener('visibilitychange',syncVideo);
  function paint(){
  moveActors();
  const now=performance.now(),elapsed=now-start+(fastAt?(now-fastAt)*5:0);
@@ -112,7 +133,7 @@ function mount(){
  const edges=[(h-b)/2*(1-p)+top*p,sides,(h-b)/2*(1-p)+(h-top-bh)*p,sides];
  frame.style.clipPath='inset('+edges.map((v,i)=>v*reveal+(i%2?w:h)*.5*(1-reveal)).join('px ')+'px round '+16*p+'px)';
  frame.style.transform='translateY('+(-offset)+'px)';
- fill.style.transform='translateY('+((top+bh/2-h/2)*p*.5)+'px) scale('+((1.3-.3*reveal)*(config.zoom[0]+(config.zoom[1]-config.zoom[0])*p))+')';
+ fill.style.transform='translateY('+((top+bh/2-h/2)*p*.5)+'px) scale('+((1.3-.3*reveal)*(Math.max(a/w,b/h,config.zoom[0]+(config.zoom[1]-config.zoom[0])*p)))+')';
  nav.inert=p!==1||entering;root.classList.toggle('ready-hero',!nav.inert);
  }
  function tick(t){
@@ -124,6 +145,7 @@ function mount(){
  if(scrollY>2&&entering)fastAt??=performance.now();
  if(reduced.matches)entering=false;
  offset=Math.max(0,scrollY-length);
+ syncVideo();
  target=scrollY>=length-.5?1:Math.max(0,scrollY/length);
  if(p==null||offset>h*.15)p=target;
  if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}
@@ -139,7 +161,7 @@ function mount(){
  layout();
  const observer=new ResizeObserver(layout);observer.observe(bar);observer.observe(frame);
  addEventListener('scroll',update,{passive:true});reduced.addEventListener('change',layout);
- dispose=()=>{observer.disconnect();cancelAnimationFrame(raf);removeEventListener('scroll',update);reduced.removeEventListener('change',layout);layer.remove();word.remove();frame.remove();nav.inert=false;root.classList.remove('sakura-intro','ready-hero');root.style.removeProperty('--intro-bottom')};
+ dispose=()=>{observer.disconnect();cancelAnimationFrame(raf);removeEventListener('scroll',update);reduced.removeEventListener('change',layout);layer.remove();document.removeEventListener('visibilitychange',syncVideo);video.pause();video.removeAttribute('src');video.load();word.remove();frame.remove();nav.inert=false;root.classList.remove('sakura-intro','ready-hero');root.style.removeProperty('--intro-bottom')};
 }
 mount();
 window.stopSakuraIntro=()=>{listeners.abort();dispose?.();style.remove()};document.addEventListener('swup:contentReplaced',mount,options);
