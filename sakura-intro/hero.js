@@ -46,7 +46,7 @@ function mount(){
  const video=document.createElement('video');
  video.muted=true;
  video.defaultMuted=true;
- video.volume=0.6;
+ video.volume=0.2;
  video.playsInline=true;
  video.loop=true;
  video.preload='none';
